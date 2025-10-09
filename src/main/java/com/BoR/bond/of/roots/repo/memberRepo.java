@@ -1,18 +1,23 @@
 package com.BoR.bond.of.roots.repo;
 
 import com.BoR.bond.of.roots.entities.MemberInfo;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SqlParameter;
 import org.springframework.jdbc.core.simple.SimpleJdbcCall;
-import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
-import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Repository
 public class memberRepo {
+    @Autowired
     private final JdbcTemplate jdbcTemplate;
     private SimpleJdbcCall createMember;
     private SimpleJdbcCall updateMember;
@@ -21,14 +26,18 @@ public class memberRepo {
     public memberRepo(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
         this.createMember = new SimpleJdbcCall(jdbcTemplate)
-                .withCatalogName("member")
-                .withProcedureName("id");
+                .withCatalogName("MemberInfo")
+                .withProcedureName("CreateMemberInfo");
         this.updateMember = new SimpleJdbcCall(jdbcTemplate)
-                .withCatalogName("member")
-                .withProcedureName("update");
+                .withCatalogName("MemberInfo")
+                .withProcedureName("UpdateMemberInfo");
         this.getMember = new SimpleJdbcCall(jdbcTemplate)
-                .withCatalogName("member")
-                .withProcedureName("get");
+                .withSchemaName("MemberInfo")
+                .withProcedureName("GetMemberInfo")
+                .declareParameters(
+                        new SqlParameter("@MemberNo", Types.BIGINT)
+                )
+                .returningResultSet("result", new MemberRowMapper());
     }
     public long createMember(MemberInfo member) {
         try {
@@ -56,34 +65,51 @@ public class memberRepo {
         }
     }
     public MemberInfo getMember(long memberNo) {
-        try {
-            Map<String, Object> inParams = new HashMap<>();
-            inParams.put("MemberNo", memberNo);
-            Map<String, Object> result = getMember.execute(inParams);
+        Map<String, Object> result = getMember.execute(Map.of("MemberNo", memberNo));
 
-            // Extract the values from the result map
-            MemberInfo member = new MemberInfo();
-            member.setId((Integer) result.get("id"));
-            member.setMemberNo((Long) result.get("MemberNo"));
-            member.setFullName((String) result.get("FullName"));
-            member.setFatherName((String) result.get("FatherName"));
-            member.setMotherName((String) result.get("MotherName"));
-            member.setDateOfBirth(((Date) result.get("DateOfBirth")).toLocalDate()); // or LocalDate, depending on your MemberInfo class
-            member.setNid((String) result.get("NID"));
-            member.setMobile((String) result.get("Mobile"));
-            member.setEmail((String) result.get("Email"));
-            member.setAddress((String) result.get("Address"));
-            member.setMonthlyDeposit((BigDecimal) result.get("MonthlyDeposit")); // or Double, depending on your MemberInfo class
-            member.setJoiningDate(((Date) result.get("JoiningDate")).toLocalDate());
-            member.setComments((String) result.get("Comments"));
-            member.setIsAgreed((Boolean) result.get("IsAgreed"));
-            member.setCreatedAt(((Date) result.get("CreatedAt")).toLocalDate().atStartOfDay());
+        @SuppressWarnings("unchecked")
+        List<MemberInfo> members = (List<MemberInfo>) result.get("result");
 
-            return member;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        if (members == null || members.isEmpty()) {
+            return null;
+        }
+
+        return members.get(0);
+    }
+    public List<Map<String, Object>> getMemberInfo(long memberNo) {
+        String sql = "{call MemberInfo.GetMemberInfo(?)}";
+        return jdbcTemplate.queryForList(sql, memberNo);
+    }
+    private static class MemberRowMapper implements RowMapper<MemberInfo> {
+        @Override
+        public MemberInfo mapRow(ResultSet rs, int rowNum) throws SQLException {
+            MemberInfo m = new MemberInfo();
+            m.setId(rs.getInt("Id"));
+            m.setMemberNo(rs.getLong("MemberNo"));
+            m.setFullName(rs.getString("FullName"));
+            m.setFatherName(rs.getString("FatherName"));
+            m.setMotherName(rs.getString("MotherName"));
+
+            java.sql.Date dob = rs.getDate("DateOfBirth");
+            if (dob != null) m.setDateOfBirth(dob.toLocalDate());
+
+            m.setNid(rs.getString("NID"));
+            m.setMobile(rs.getString("Mobile"));
+            m.setEmail(rs.getString("Email"));
+            m.setAddress(rs.getString("Address"));
+            m.setMonthlyDeposit(rs.getBigDecimal("MonthlyDeposit"));
+
+            java.sql.Date joiningDate = rs.getDate("JoiningDate");
+            if (joiningDate != null) m.setJoiningDate(joiningDate.toLocalDate());
+
+            m.setComments(rs.getString("Comments"));
+            m.setIsAgreed(rs.getBoolean("IsAgreed"));
+
+            java.sql.Timestamp created = rs.getTimestamp("CreatedAt");
+            if (created != null) m.setCreatedAt(created.toLocalDateTime());
+
+            return m;
         }
     }
-
 
 }
