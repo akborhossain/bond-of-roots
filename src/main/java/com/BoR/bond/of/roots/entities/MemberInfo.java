@@ -47,5 +47,4 @@ public class MemberInfo {
     private Boolean isAgreed;
     @Column(name = "CreatedAt")
     private LocalDateTime createdAt;
-
 }
