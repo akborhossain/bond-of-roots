@@ -29,8 +29,10 @@ public class memberRepo {
                 .withCatalogName("MemberInfo")
                 .withProcedureName("CreateMemberInfo");
         this.updateMember = new SimpleJdbcCall(jdbcTemplate)
-                .withCatalogName("MemberInfo")
-                .withProcedureName("UpdateMemberInfo");
+                .withSchemaName("MemberInfo")
+                .withProcedureName("UpdateMemberInfo")
+                .returningResultSet("#result-set-1", new MemberRowMapper());
+
         this.getMember = new SimpleJdbcCall(jdbcTemplate)
                 .withSchemaName("MemberInfo")
                 .withProcedureName("GetMemberInfo")
@@ -53,17 +55,30 @@ public class memberRepo {
             inParams.put("MonthlyDeposit", member.getMonthlyDeposit());
             inParams.put("JoiningDate", member.getJoiningDate());
             inParams.put("Comments", member.getComments());
+            inParams.put("IsAgreed", member.getIsAgreed());
+
+            // execute stored procedure
             Map<String, Object> result = createMember.execute(inParams);
-            Object memberNoResult= result.get("MemberNo");;
+
+            // read the MemberNo from resultset (#result-set-1)
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("#result-set-1");
+
+            if (rows == null || rows.isEmpty()) {
+                throw new IllegalStateException("Stored procedure did not return a MemberNo");
+            }
+
+            Object memberNoResult = rows.get(0).get("MemberNo");
             if (memberNoResult instanceof Number) {
                 return ((Number) memberNoResult).longValue();
             } else {
-                throw new IllegalStateException("Stored procedure did not return a valid 'MemberNo'. Returned: " + memberNoResult);
+                throw new IllegalStateException("Invalid MemberNo returned: " + memberNoResult);
             }
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("Error creating member: " + e.getMessage(), e);
         }
     }
+
     public MemberInfo getMember(long memberNo) {
         Map<String, Object> result = getMember.execute(Map.of("MemberNo", memberNo));
 
@@ -76,9 +91,36 @@ public class memberRepo {
 
         return members.get(0);
     }
-    public List<Map<String, Object>> getMemberInfo(long memberNo) {
-        String sql = "{call MemberInfo.GetMemberInfo(?)}";
-        return jdbcTemplate.queryForList(sql, memberNo);
+    public MemberInfo updateMember(MemberInfo member) {
+        try {
+            Map<String, Object> inParams = new HashMap<>();
+            inParams.put("MemberNo", member.getMemberNo());
+            inParams.put("FullName", member.getFullName());
+            inParams.put("FatherName", member.getFatherName());
+            inParams.put("MotherName", member.getMotherName());
+            inParams.put("DateOfBirth", member.getDateOfBirth());
+            inParams.put("NID", member.getNid());
+            inParams.put("Mobile", member.getMobile());
+            inParams.put("Email", member.getEmail());
+            inParams.put("Address", member.getAddress());
+            inParams.put("MonthlyDeposit", member.getMonthlyDeposit());
+            inParams.put("Comments", member.getComments());
+            inParams.put("IsAgreed", member.getIsAgreed());
+
+            // Execute stored procedure
+            Map<String, Object> result = updateMember.execute(inParams);
+
+            // The SP returns a result set; map it back to MemberInfo
+            @SuppressWarnings("unchecked")
+            List<MemberInfo> members = (List<MemberInfo>) result.get("#result-set-1");
+
+            if (members == null || members.isEmpty()) {
+                return null;
+            }
+            return members.get(0);
+        } catch (Exception e) {
+            throw new RuntimeException("Error updating member: " + e.getMessage(), e);
+        }
     }
     private static class MemberRowMapper implements RowMapper<MemberInfo> {
         @Override
@@ -111,5 +153,4 @@ public class memberRepo {
             return m;
         }
     }
-
 }

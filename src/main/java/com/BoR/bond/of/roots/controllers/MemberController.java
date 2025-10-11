@@ -3,9 +3,7 @@ package com.BoR.bond.of.roots.controllers;
 import com.BoR.bond.of.roots.entities.MemberInfo;
 import com.BoR.bond.of.roots.service.MemberService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/member")
@@ -18,8 +16,13 @@ public class MemberController {
     public MemberInfo getMemberInfo(Long memberNo) {
         return memberService.getMember(memberNo);
     }
-    @GetMapping("/c")
-    public ResponseEntity<String> getMembers(Long memberNo) {
-        return (ResponseEntity<String>) memberService.getMemberInfo(memberNo);
+    @PutMapping
+    public MemberInfo updateMember(@RequestBody MemberInfo member) {
+        return memberService.updateMember(member);
     }
+    @PostMapping
+    public long createMember(@RequestBody MemberInfo member) {
+        return memberService.createMember(member);
+    }
+
 }

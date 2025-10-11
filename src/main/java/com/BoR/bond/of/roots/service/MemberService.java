@@ -16,8 +16,10 @@ public class MemberService {
     public MemberInfo getMember(Long memberNo) {
         return memberRepo.getMember(memberNo);
     }
-
-    public List<Map<String, Object>> getMemberInfo(long memberNo) {
-        return memberRepo.getMemberInfo(memberNo);
+    public MemberInfo updateMember(MemberInfo member){
+        return  memberRepo.updateMember(member);
+    }
+    public long createMember( MemberInfo member) {
+        return memberRepo.createMember(member);
     }
 }
